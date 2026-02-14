@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Runtime/build artifacts
+logs/
+**/logs/
+backend/data/
+*.log
+*.pid
+tmp/
+temp/
+
+# Local backups/snapshots
+backup/
+*.bak
+*.backup
+*.new
+
+# Editor/OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

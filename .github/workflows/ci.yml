@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  baseline-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Optional root checks
+        run: |
+          if [ -f package-lock.json ]; then npm ci; fi
+          npm run lint --if-present
+          npm test --if-present
+
+      - name: Validate Docker Compose
+        run: |
+          if [ -f docker-compose.yml ]; then docker compose config >/dev/null; fi

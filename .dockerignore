@@ -1,0 +1,64 @@
+# Ignore git files
+.git
+.gitignore
+
+# Ignore node_modules (will be installed inside containers)
+**/node_modules
+
+# Ignore OS files
+.DS_Store
+Thumbs.db
+
+# Ignore logs
+*.log
+logs/
+
+# Ignore local development files
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Ignore backup files
+*.backup
+*.bak
+
+# Ignore IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Ignore Docker files (these are the files being used)
+docker-compose.yml
+Dockerfile
+**/Dockerfile
+**/.dockerignore
+
+# Ignore documentation
+README.md
+docs/
+*.md
+
+# Ignore test files
+test/
+tests/
+__tests__/
+spec/
+coverage/
+*.spec.js
+*.test.js
+
+# Ignore sensitive files
+secrets/
+certs/
+ssl/
+*.pem
+*.crt
+*.key
+
+# Ignore large data files (except small sample data)
+data/backup/**
+data/*.json
+!data/sample.json
+!data/schema.sql

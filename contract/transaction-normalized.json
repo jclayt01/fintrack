@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Normalized Transaction",
+  "description": "Standardized transaction payload for FinTrack ingestion via n8n or manual import.",
+  "type": "object",
+  "properties": {
+    "external_id": {
+      "type": "string",
+      "description": "Deterministic unique identifier (e.g., 'chase|card|2026-02-01|42.17|sq_taco_place|hash'). Used for idempotency."
+    },
+    "posted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp when transaction posted (ISO 8601)."
+    },
+    "amount": {
+      "type": "number",
+      "description": "Signed decimal amount (negative for expense, positive for income)."
+    },
+    "currency": {
+      "type": "string",
+      "description": "ISO 4217 currency code (default 'USD').",
+      "default": "USD"
+    },
+    "account_key": {
+      "type": "string",
+      "description": "Identifier for the source account (e.g., 'chase_card_1234'). Maps to accounts table."
+    },
+    "description_raw": {
+      "type": "string",
+      "description": "Original description from bank/merchant."
+    },
+    "merchant": {
+      "type": "string",
+      "description": "Clean merchant name (optional)."
+    },
+    "category_hint": {
+      "type": "string",
+      "description": "Suggested category (optional). Must match an existing category name."
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Confidence score 0-1 for the suggestion (optional)."
+    },
+    "needs_review": {
+      "type": "boolean",
+      "description": "If true, transaction will be placed in needs_review queue.",
+      "default": false
+    },
+    "attachments": {
+      "type": "array",
+      "description": "List of attachment references (file paths, URLs, or storage IDs).",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source": {
+      "type": "string",
+      "description": "Origin of transaction (e.g., 'n8n_bank_import', 'manual', 'telegram_bot').",
+      "default": "n8n_bank_import"
+    },
+    "actor_type": {
+      "type": "string",
+      "description": "Who initiated (user, api_key, telegram, system).",
+      "default": "system"
+    },
+    "actor_id": {
+      "type": ["string", "null"],
+      "description": "UUID of user/api_key/telegram_id (optional)."
+    }
+  },
+  "required": ["external_id", "posted_at", "amount", "account_key", "description_raw"],
+  "additionalProperties": false
+}

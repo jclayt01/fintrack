@@ -1,0 +1,39 @@
+{
+    "name": "FinTrack - Intelligent Finance Console",
+    "short_name": "FinTrack",
+    "description": "Monitor spending, manage budgets, and process receipts with proactive finance signals.",
+    "start_url": "./index.html",
+    "display": "standalone",
+    "background_color": "#0d1728",
+    "theme_color": "#0d1728",
+    "orientation": "portrait-primary",
+    "icons": [
+        {
+            "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230d1728' width='100' height='100' rx='20'/><text x='50' y='65' text-anchor='middle' font-size='48' fill='%23ffd166'>$</text></svg>",
+            "sizes": "192x192",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230d1728' width='100' height='100' rx='20'/><text x='50' y='65' text-anchor='middle' font-size='48' fill='%23ffd166'>$</text></svg>",
+            "sizes": "512x512",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ],
+    "categories": ["finance", "business", "productivity"],
+    "shortcuts": [
+        {
+            "name": "Add Transaction",
+            "short_name": "Add",
+            "description": "Quickly add a new transaction",
+            "url": "./index.html?action=add"
+        },
+        {
+            "name": "View Balance",
+            "short_name": "Balance",
+            "description": "See your current balance",
+            "url": "./index.html?action=balance"
+        }
+    ]
+}

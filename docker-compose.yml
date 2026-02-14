@@ -1,0 +1,249 @@
+version: '3.8'
+
+services:
+  # ===== Caddy Reverse Proxy (only public ingress) =====
+  caddy:
+    image: caddy:2-alpine
+    container_name: fintrack-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"  # HTTP/3
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+      - EMAIL=${LETSENCRYPT_EMAIL:-}
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===== PostgreSQL Database (Ledger) =====
+  postgres:
+    image: postgres:16-alpine
+    container_name: fintrack-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-fintrack}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Database password required}
+      - POSTGRES_DB=${POSTGRES_DB:-fintrack}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fintrack}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===== Backend API Server =====
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.postgres
+    container_name: fintrack-backend
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - LOG_LEVEL=info
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-fintrack}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fintrack}
+      - JWT_SECRET=${JWT_SECRET:?JWT secret required}
+      - API_KEYS=${API_KEYS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./logs/backend:/app/logs
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===== Frontend PWA =====
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.production
+    container_name: fintrack-frontend
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      - NGINX_HOST=${DOMAIN:-localhost}
+      - NGINX_PORT=80
+      - API_BACKEND=http://backend:3000
+    depends_on:
+      - backend
+    networks:
+      - fintrack-network
+    volumes:
+      - ./frontend/ssl:/etc/nginx/ssl:ro
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===== Telegram Bot (Optional) =====
+  bot:
+    build:
+      context: ./integrations
+      dockerfile: Dockerfile
+    container_name: fintrack-bot
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - BOT_TOKEN=${BOT_TOKEN}
+      - API_BASE=http://backend:3000/api
+      - LOG_LEVEL=info
+      - ALLOWED_TELEGRAM_USER_IDS=${ALLOWED_TELEGRAM_USER_IDS}
+    depends_on:
+      - backend
+    networks:
+      - fintrack-network
+    # Only start if BOT_TOKEN is provided and not placeholder
+    command: sh -c 'if [ -n "$BOT_TOKEN" ] && [ "$BOT_TOKEN" != "your_telegram_bot_token_here" ]; then node bot.js; else echo "Bot disabled (no token)"; tail -f /dev/null; fi'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===== n8n Automation (Internal) =====
+  n8n-postgres:
+    image: postgres:16-alpine
+    container_name: fintrack-n8n-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${N8N_POSTGRES_USER:-n8n}
+      - POSTGRES_PASSWORD=${N8N_POSTGRES_PASSWORD:?n8n database password required}
+      - POSTGRES_DB=${N8N_POSTGRES_DB:-n8n}
+    volumes:
+      - n8n_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${N8N_POSTGRES_USER:-n8n}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: fintrack-n8n
+    restart: unless-stopped
+    environment:
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-America/New_York}
+      - TZ=${TZ:-America/New_York}
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=n8n-postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=${N8N_POSTGRES_DB:-n8n}
+      - DB_POSTGRESDB_USER=${N8N_POSTGRES_NON_ROOT_USER:-n8n_user}
+      - DB_POSTGRESDB_PASSWORD=${N8N_POSTGRES_NON_ROOT_PASSWORD:?n8n database user password required}
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true
+      - N8N_HOST=${DOMAIN:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_EDITOR_BASE_URL=http://${DOMAIN:-localhost}/n8n/
+      - WEBHOOK_URL=http://${DOMAIN:-localhost}/webhook/
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?n8n encryption key required}
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_BASIC_AUTH_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_BASIC_AUTH_PASSWORD:?n8n admin password required}
+    volumes:
+      - n8n_storage:/home/node/.n8n
+      - ./imports:/imports:ro
+      - ./n8n-automation/workflows:/workflows:ro
+    depends_on:
+      n8n-postgres:
+        condition: service_healthy
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===== Backup Service (Scheduled) =====
+  backup:
+    image: alpine:latest
+    container_name: fintrack-backup
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-fintrack}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Database password required}
+      - POSTGRES_DB=${POSTGRES_DB:-fintrack}
+      - POSTGRES_HOST=postgres
+      - BACKUP_RETENTION_DAYS=30
+      - S3_BUCKET=${S3_BUCKET:-}
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY:-}
+      - S3_SECRET_KEY=${S3_SECRET_KEY:-}
+    volumes:
+      - ./backup:/backup
+      - ./backup/scripts:/scripts
+    command: |
+      sh -c '
+        apk add --no-cache postgresql-client aws-cli curl &&
+        chmod +x /scripts/backup.sh &&
+        echo "0 2 * * * /scripts/backup.sh" | crontab - &&
+        crond -f
+      '
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ===== Network Configuration =====
+networks:
+  fintrack-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# ===== Volume Configuration =====
+volumes:
+  caddy_data:
+    driver: local
+  caddy_config:
+    driver: local
+  postgres_data:
+    driver: local
+  n8n_postgres_data:
+    driver: local
+  n8n_storage:
+    driver: local

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinTrack | Intelligent Finance Console</title>
+    <meta name="description" content="FinTrack helps you monitor cash flow, catch budget risk early, and process receipts into your ledger faster.">
+    <meta name="theme-color" content="#0d1728">
+    <link rel="manifest" href="manifest.json">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=2.0.0">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230d1728' width='100' height='100' rx='20'/><text x='50' y='65' text-anchor='middle' font-size='48' fill='%23ffd166'>$</text></svg>">
+</head>
+<body>
+    <div class="background-glow"></div>
+    <div class="container">
+        <header class="topbar">
+            <div class="brand-copy">
+                <h1>FinTrack</h1>
+                <p>Intelligent finance console for shared household operations</p>
+            </div>
+            <div class="session-tools">
+                <span id="userDisplay" class="user-pill hidden"></span>
+                <button id="logoutBtn" class="install-btn hidden danger">Logout</button>
+                <button id="installBtn" class="install-btn hidden">Install App</button>
+            </div>
+        </header>
+
+        <main>
+            <section id="auth" class="section">
+                <div class="auth-container">
+                    <div class="auth-tabs">
+                        <button id="showLogin" class="tab-btn active">Login</button>
+                        <button id="showRegister" class="tab-btn">Register</button>
+                    </div>
+
+                    <form id="loginForm" class="auth-form">
+                        <div class="form-group">
+                            <label for="loginUsername">Username</label>
+                            <input type="text" id="loginUsername" required placeholder="Enter username">
+                        </div>
+                        <div class="form-group">
+                            <label for="loginPassword">Password</label>
+                            <input type="password" id="loginPassword" required placeholder="Enter password">
+                        </div>
+                        <button type="submit" class="btn-primary">Login</button>
+                    </form>
+
+                    <form id="registerForm" class="auth-form hidden">
+                        <div class="form-group">
+                            <label for="registerUsername">Username</label>
+                            <input type="text" id="registerUsername" required placeholder="Choose username">
+                        </div>
+                        <div class="form-group">
+                            <label for="registerEmail">Email (optional)</label>
+                            <input type="email" id="registerEmail" placeholder="you@example.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="registerPassword">Password</label>
+                            <input type="password" id="registerPassword" required placeholder="Minimum 6 characters">
+                        </div>
+                        <button type="submit" class="btn-primary">Register</button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="dashboard" class="section active">
+                <div class="hero-panel">
+                    <div>
+                        <p class="eyebrow">Active Monitoring</p>
+                        <h2>Cash Flow Watchtower</h2>
+                        <p class="hero-subtitle">Track health in real-time, surface risks early, and keep every transaction reviewable.</p>
+                    </div>
+                    <div class="hero-metrics">
+                        <div class="status-pill">
+                            <span class="dot"></span>
+                            <span id="syncStatusText">Waiting for sync</span>
+                        </div>
+                        <div class="status-pill neutral">
+                            <span id="insightCounter">0 insights</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="summary-cards">
+                    <div class="card income">
+                        <h3>Income</h3>
+                        <p class="amount" id="totalIncome">$0.00</p>
+                    </div>
+                    <div class="card expenses">
+                        <h3>Expenses</h3>
+                        <p class="amount" id="totalExpenses">$0.00</p>
+                    </div>
+                    <div class="card balance">
+                        <h3>Balance</h3>
+                        <p class="amount" id="balance">$0.00</p>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="suggestions">
+                        <h3>Proactive Signals</h3>
+                        <div id="suggestionsList" class="suggestion-list"></div>
+                    </div>
+
+                    <div class="intake-panel">
+                        <h3>Receipt Intake</h3>
+                        <p class="micro-text">Drop receipt images or PDFs and queue them for OCR-assisted extraction.</p>
+                        <form id="receiptIntakeForm">
+                            <div class="form-group">
+                                <label for="receiptUploadInput">Receipt file</label>
+                                <input id="receiptUploadInput" type="file" accept="image/*,application/pdf" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="receiptMerchantHint">Merchant hint (optional)</label>
+                                <input id="receiptMerchantHint" type="text" placeholder="Example: Costco, Duke Energy">
+                            </div>
+                            <button type="submit" class="btn-primary">Queue for OCR</button>
+                        </form>
+                        <p id="intakeStatus" class="micro-text">No receipts queued yet.</p>
+                        <div id="intakeQueueList" class="intake-queue"></div>
+                    </div>
+                </div>
+
+                <div class="recent-transactions">
+                    <h3>Recent Transactions</h3>
+                    <div id="transactionList" class="transaction-list"></div>
+                </div>
+            </section>
+
+            <section id="addTransaction" class="section">
+                <h2>Add Transaction</h2>
+                <form id="transactionForm">
+                    <div class="form-group">
+                        <label for="type">Type</label>
+                        <select id="type" required>
+                            <option value="expense">Expense</option>
+                            <option value="income">Income</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="category">Category</label>
+                        <select id="category" required>
+                            <option value="food">Food & Dining</option>
+                            <option value="transport">Transportation</option>
+                            <option value="entertainment">Entertainment</option>
+                            <option value="bills">Bills & Utilities</option>
+                            <option value="shopping">Shopping</option>
+                            <option value="health">Healthcare</option>
+                            <option value="income">Salary/Income</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="amount">Amount ($)</label>
+                        <input type="number" id="amount" step="0.01" min="0" required placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label for="description">Description</label>
+                        <input type="text" id="description" required placeholder="What was this for?">
+                    </div>
+                    <div class="form-group">
+                        <label for="date">Date</label>
+                        <input type="date" id="date" required>
+                    </div>
+                    <button type="submit" class="btn-primary">Add Transaction</button>
+                </form>
+            </section>
+
+            <section id="budget" class="section">
+                <h2>Budget Settings</h2>
+                <div class="budget-current">
+                    <h3>Current Budget Limits</h3>
+                    <div id="budgetList" class="budget-list"></div>
+                </div>
+                <form id="budgetForm">
+                    <h3>Set Budget for Category</h3>
+                    <div class="form-group">
+                        <label for="budgetCategory">Category</label>
+                        <select id="budgetCategory" required>
+                            <option value="food">Food & Dining</option>
+                            <option value="transport">Transportation</option>
+                            <option value="entertainment">Entertainment</option>
+                            <option value="bills">Bills & Utilities</option>
+                            <option value="shopping">Shopping</option>
+                            <option value="health">Healthcare</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="budgetAmount">Monthly Limit ($)</label>
+                        <input type="number" id="budgetAmount" step="0.01" min="0" required placeholder="500.00">
+                    </div>
+                    <button type="submit" class="btn-primary">Set Budget</button>
+                </form>
+
+                <div class="data-management">
+                    <h3>Data Management</h3>
+                    <div class="button-group">
+                        <button onclick="exportData()" class="btn-secondary">
+                            Export Data
+                        </button>
+                        <label class="btn-secondary file-label">
+                            Import Data
+                            <input type="file" accept=".json" onchange="importData(this.files[0])">
+                        </label>
+                        <button onclick="syncToBackend()" class="btn-primary">
+                            Sync to Server
+                        </button>
+                    </div>
+                    <p class="micro-text">
+                        Export saves a local JSON backup. Sync uploads transactions to the shared ledger backend.
+                    </p>
+                </div>
+            </section>
+        </main>
+
+        <nav class="bottom-nav">
+            <button class="nav-btn active" data-section="dashboard">Dashboard</button>
+            <button class="nav-btn" data-section="addTransaction">Add</button>
+            <button class="nav-btn" data-section="budget">Budget</button>
+        </nav>
+    </div>
+
+    <script src="app.js?v=2.0.0"></script>
+</body>
+</html>

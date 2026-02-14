@@ -1,0 +1,136 @@
+# FinTrack Caddyfile
+# Reverse proxy for all services.
+{
+	# Global options
+	email {$EMAIL}
+}
+
+# ShiftSync API (via path-based routing - /shiftsync/*)
+# Note: shiftsync.quantumheronlabs.com subdomain removed due to DNS issues
+
+# Local testing (no TLS)
+:80 {
+	# Security headers (less strict for local)
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+	}
+
+	# Health check endpoint
+	respond /health 200 {
+		body "{\"status\":\"healthy\",\"service\":\"fintrack-caddy-local\"}"
+	}
+
+	# ShiftSync API (path-based - /shiftsync/*)
+	handle_path /shiftsync/* {
+		reverse_proxy shiftsync:3000
+	}
+
+	# FinTrack Backend API
+	handle /api/* {
+		reverse_proxy fintrack-backend:3000
+	}
+
+	# Telegram Bot webhook (optional)
+	handle /webhook/* {
+		reverse_proxy fintrack-backend:3000
+	}
+
+	# n8n UI (protected, behind /n8n)
+	handle /n8n/* {
+		reverse_proxy fintrack-n8n:5678 {
+			header_up X-Forwarded-Prefix /n8n
+		}
+	}
+
+	# Frontend PWA (default fallback for all other paths)
+	handle {
+		reverse_proxy fintrack-frontend:80
+	}
+
+	# Error handling
+	handle_errors {
+		respond {http.error.status_code} {http.error.status_text}
+	}
+}
+
+# ShiftSync subdomain - public HTTPS endpoint
+shiftsync.quantumheronlabs.com {
+	# Security headers
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https: ws: wss:; frame-ancestors 'none';"
+	}
+
+	# Health check
+	respond /health 200 {
+		body "{\"status\":\"healthy\",\"service\":\"shiftsync\"}"
+	}
+
+	# Public API endpoints
+	handle /api/deployment {
+		reverse_proxy shiftsync:3000
+	}
+
+	handle /api/health {
+		reverse_proxy shiftsync:3000
+	}
+
+	# Default - proxy everything to ShiftSync
+	handle {
+		reverse_proxy shiftsync:3000
+	}
+}
+
+{$DOMAIN} {
+	# Security headers
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https: ws: wss:; frame-ancestors 'none';"
+	}
+
+	# Health check endpoint
+	respond /health 200 {
+		body "{\"status\":\"healthy\",\"service\":\"fintrack-caddy\"}"
+	}
+
+	# ShiftSync - strip /shiftsync prefix and forward all requests
+	handle_path /shiftsync/* {
+		reverse_proxy shiftsync:3000
+	}
+
+	# FinTrack Backend API
+	handle /api/* {
+		reverse_proxy fintrack-backend:3000
+	}
+
+	# Telegram Bot webhook (optional)
+	handle /webhook/* {
+		reverse_proxy fintrack-backend:3000
+	}
+
+	# n8n UI (protected, behind /n8n)
+	handle /n8n/* {
+		reverse_proxy fintrack-n8n:5678 {
+			header_up X-Forwarded-Prefix /n8n
+		}
+	}
+
+	# Frontend PWA (default fallback for all other paths)
+	handle {
+		reverse_proxy fintrack-frontend:80
+	}
+
+	# Error handling
+	handle_errors {
+		respond {http.error.status_code} {http.error.status_text}
+	}
+}

@@ -1,0 +1,200 @@
+# Production Docker Compose Configuration
+# Use this for production deployments
+
+version: '3.8'
+
+services:
+  # Backend API Server (Production)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fintrack-backend-prod
+    restart: unless-stopped
+    # Expose internally only - frontend will proxy
+    expose:
+      - "3000"
+    volumes:
+      # Production data volume
+      - fintrack-data:/app/data
+      # Logs
+      - ./logs/backend:/app/logs
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/', (res) => process.exit(res.statusCode === 200 ? 0 : 1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Frontend PWA (Production)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.production
+    container_name: fintrack-frontend-prod
+    restart: unless-stopped
+    # Expose port 80 for HTTP
+    ports:
+      - "8080:80"
+    # Add SSL for HTTPS (if terminating SSL here)
+    # ports:
+    #   - "80:80"
+    #   - "443:443"
+    environment:
+      - NGINX_HOST=${DOMAIN}
+      - NGINX_PORT=80
+      - API_BACKEND=http://backend:3000
+    depends_on:
+      - backend
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Telegram Bot (Optional - Production)
+  bot:
+    build:
+      context: ./integrations
+      dockerfile: Dockerfile
+    container_name: fintrack-bot-prod
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - BOT_TOKEN=${BOT_TOKEN}
+      - API_BASE=http://backend:3000/api
+      - LOG_LEVEL=info
+    depends_on:
+      - backend
+    networks:
+      - fintrack-network
+    # Only start if BOT_TOKEN is provided
+    command: sh -c 'if [ -n "$BOT_TOKEN" ] && [ "$BOT_TOKEN" != "your_telegram_bot_token_here" ]; then node bot.js; else echo "Bot disabled (no token)"; tail -f /dev/null; fi'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Nginx Reverse Proxy (Production - Recommended)
+  # This handles SSL termination and load balancing
+  proxy:
+    image: nginx:alpine
+    container_name: fintrack-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.production.conf:/etc/nginx/nginx.conf
+      - ./ssl:/etc/nginx/ssl
+      - ./logs/nginx:/var/log/nginx
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - fintrack-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional: PostgreSQL Database (for future migration)
+  # postgres:
+  #   image: postgres:15-alpine
+  #   container_name: fintrack-db
+  #   restart: unless-stopped
+  #   environment:
+  #     - POSTGRES_DB=fintrack
+  #     - POSTGRES_USER=fintrack
+  #     - POSTGRES_PASSWORD=${DB_PASSWORD}
+  #   volumes:
+  #     - fintrack-db-data:/var/lib/postgresql/data
+  #     - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+  #   networks:
+  #     - fintrack-network
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U fintrack"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+
+  # Optional: Redis for caching (future enhancement)
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: fintrack-redis
+  #   restart: unless-stopped
+  #   command: redis-server --appendonly yes
+  #   volumes:
+  #     - fintrack-redis-data:/data
+  #   networks:
+  #     - fintrack-network
+  #   healthcheck:
+  #     test: ["CMD", "redis-cli", "ping"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+
+# ========== Network Configuration ==========
+networks:
+  fintrack-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# ========== Volume Configuration ==========
+volumes:
+  # Persistent data storage
+  fintrack-data:
+    driver: local
+    driver_opts:
+      type: none
+      device: ./data
+      o: bind
+  
+  # Database storage (if using PostgreSQL)
+  # fintrack-db-data:
+  #   driver: local
+  
+  # Redis storage
+  # fintrack-redis-data:
+  #   driver: local
+
+# ========== Deployment Labels (for Docker Swarm) ==========
+# Uncomment for Docker Swarm deployments
+# deploy:
+#   mode: replicated
+#   replicas: 2
+#   update_config:
+#     parallelism: 1
+#     delay: 10s
+#     order: start-first
+#   restart_policy:
+#     condition: on-failure
+#     delay: 5s
+#     max_attempts: 3
+#     window: 120s
+#   placement:
+#     constraints:
+#       - node.role == manager
+#   resources:
+#     limits:
+#       cpus: '0.5'
+#       memory: 512M
+#     reservations:
+#       cpus: '0.1'
+#       memory: 128M
